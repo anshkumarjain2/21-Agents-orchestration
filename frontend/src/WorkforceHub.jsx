@@ -803,7 +803,7 @@ export default function WorkforceHub({ isOpen, onClose, onShowToast }) {
         <div className="px-5 py-3 border-t border-white/10 bg-slate-950 text-xs text-slate-400 flex items-center justify-between font-mono shrink-0">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            <span>FastAPI Backend Connected: `http://localhost:8000`</span>
+            <span>FastAPI Backend Connected: {API_BASE}</span>
           </div>
 
           <div className="flex items-center gap-3">
