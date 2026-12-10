@@ -212,7 +212,7 @@ def call_gemini_api(prompt: str, system_prompt: str = "") -> Optional[str]:
     if not api_key:
         return None
 
-    candidate_models = ["gemini-2.5-flash", "gemini-2.0-flash"]
+    candidate_models = ["gemini-3-flash-preview", "gemini-3.5-flash-lite"]
     for m in candidate_models:
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key.strip()}"
@@ -220,8 +220,6 @@ def call_gemini_api(prompt: str, system_prompt: str = "") -> Optional[str]:
                 "temperature": 0.4,
                 "maxOutputTokens": 1024,
             }
-            if "2.5" in m:
-                gen_config["thinkingConfig"] = {"thinkingBudget": 0}
             payload = {
                 "contents": [
                     {

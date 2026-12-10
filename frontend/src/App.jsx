@@ -1065,7 +1065,7 @@ What directive shall we dispatch first?`,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           provider: "gemini",
-          model: "gemini-2.5-flash",
+          model: "gemini-3-flash-preview",
           target_agent_id: currentAssignee.backendId,
           instruction: textToSend,
         }),

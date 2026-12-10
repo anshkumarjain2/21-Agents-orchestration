@@ -382,9 +382,10 @@ def execute_via_provider_sdk(provider: str, model_name: str, api_key: str, agent
             return resp.content[0].text
 
         elif "gemini" in provider_clean or "google" in provider_clean:
-            candidate_models = ["gemini-2.5-flash", "gemini-2.0-flash"]
-            if model_name and model_name not in candidate_models:
-                candidate_models.insert(0, model_name.replace("models/", ""))
+            candidate_models = ["gemini-3-flash-preview", "gemini-3.5-flash-lite"]
+            cleaned_model = (model_name or "").replace("models/", "").strip()
+            if cleaned_model and cleaned_model not in candidate_models and cleaned_model not in ("gemini-2.5-flash", "gemini-2.0-flash", "gpt-4o"):
+                candidate_models.insert(0, cleaned_model)
 
             import urllib.request
             import json
@@ -396,8 +397,6 @@ def execute_via_provider_sdk(provider: str, model_name: str, api_key: str, agent
                         "temperature": 0.5,
                         "maxOutputTokens": 512,
                     }
-                    if "2.5" in m:
-                        gen_config["thinkingConfig"] = {"thinkingBudget": 0}
                     payload = {
                         "contents": [
                             {
@@ -535,27 +534,27 @@ def execute_agent_task_sync(
         provider_lower = (provider or "").lower()
         if "gemini" in provider_lower or "google" in provider_lower:
             effective_api_key = gemini_env
-            if not model or model == "gpt-4o":
-                model = "gemini-2.5-flash"
+            if not model or model in ("gpt-4o", "gemini-2.5-flash", "gemini-2.0-flash"):
+                model = "gemini-3-flash-preview"
         elif "openai" in provider_lower:
             effective_api_key = openai_env
             # If OpenAI key isn't present but user has Gemini key configured, route to Gemini
             if not effective_api_key and gemini_env:
                 provider = "gemini"
-                if not model or model == "gpt-4o":
-                    model = "gemini-2.5-flash"
+                if not model or model in ("gpt-4o", "gemini-2.5-flash", "gemini-2.0-flash"):
+                    model = "gemini-3-flash-preview"
                 effective_api_key = gemini_env
         elif "anthropic" in provider_lower:
             effective_api_key = anthropic_env
             if not effective_api_key and gemini_env:
                 provider = "gemini"
-                if not model or model == "gpt-4o":
-                    model = "gemini-2.5-flash"
+                if not model or model in ("gpt-4o", "gemini-2.5-flash", "gemini-2.0-flash"):
+                    model = "gemini-3-flash-preview"
                 effective_api_key = gemini_env
         elif gemini_env:
             provider = "gemini"
-            if not model or model == "gpt-4o":
-                model = "gemini-2.5-flash"
+            if not model or model in ("gpt-4o", "gemini-2.5-flash", "gemini-2.0-flash"):
+                model = "gemini-3-flash-preview"
             effective_api_key = gemini_env
 
     if effective_api_key:
@@ -636,7 +635,7 @@ def llm_clarify_and_route_ceo(instruction: str, api_key: str) -> Dict[str, Any]:
     import urllib.request
     import json
 
-    candidate_models = ["gemini-2.5-flash", "gemini-2.0-flash"]
+    candidate_models = ["gemini-3-flash-preview", "gemini-3.5-flash-lite"]
     for m in candidate_models:
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key.strip()}"
@@ -645,8 +644,6 @@ def llm_clarify_and_route_ceo(instruction: str, api_key: str) -> Dict[str, Any]:
                 "maxOutputTokens": 512,
                 "responseMimeType": "application/json",
             }
-            if "2.5" in m:
-                gen_config["thinkingConfig"] = {"thinkingBudget": 0}
             payload = {
                 "contents": [
                     {
