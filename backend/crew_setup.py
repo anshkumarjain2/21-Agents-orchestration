@@ -349,10 +349,9 @@ def execute_via_provider_sdk(provider: str, model_name: str, api_key: str, agent
         f"Role: {agent_info['role']}\n"
         f"Skills: {', '.join(agent_info['skills'])}\n\n"
         "RESPONSE RULES:\n"
-        "1. Answer ONLY what the user asks directly, clearly, and concisely.\n"
-        "2. Do NOT add unsolicited corporate templates, lengthy boilerplate, artificial roadmaps, or verbose memorandums unless explicitly requested.\n"
-        "3. Keep your reply focused, accurate, and easy to read with short paragraphs or clean bullet points.\n"
-        "4. Speak in your authentic persona without over-explaining."
+        "1. Be brief, direct, and strictly up to the point. Aim for 2-4 concise sentences or up to 5 short bullet points.\n"
+        "2. Answer ONLY what was asked. No greetings, filler, corporate templates, or unrequested background.\n"
+        "3. State key numbers, actions, or decisions first."
     )
 
     try:
@@ -365,7 +364,8 @@ def execute_via_provider_sdk(provider: str, model_name: str, api_key: str, agent
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": instruction},
                 ],
-                temperature=0.7,
+                max_tokens=512,
+                temperature=0.5,
             )
             return resp.choices[0].message.content
 
@@ -374,15 +374,15 @@ def execute_via_provider_sdk(provider: str, model_name: str, api_key: str, agent
             client = anthropic.Anthropic(api_key=api_key.strip())
             resp = client.messages.create(
                 model=model_name or "claude-3-5-sonnet-20241022",
-                max_tokens=2048,
+                max_tokens=512,
                 system=system_prompt,
                 messages=[{"role": "user", "content": instruction}],
-                temperature=0.7,
+                temperature=0.5,
             )
             return resp.content[0].text
 
         elif "gemini" in provider_clean or "google" in provider_clean:
-            candidate_models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash", "gemini-2.5-pro"]
+            candidate_models = ["gemini-2.5-flash", "gemini-2.0-flash"]
             if model_name and model_name not in candidate_models:
                 candidate_models.insert(0, model_name.replace("models/", ""))
 
@@ -392,6 +392,12 @@ def execute_via_provider_sdk(provider: str, model_name: str, api_key: str, agent
             for m in candidate_models:
                 try:
                     url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key.strip()}"
+                    gen_config = {
+                        "temperature": 0.5,
+                        "maxOutputTokens": 512,
+                    }
+                    if "2.5" in m:
+                        gen_config["thinkingConfig"] = {"thinkingBudget": 0}
                     payload = {
                         "contents": [
                             {
@@ -399,10 +405,7 @@ def execute_via_provider_sdk(provider: str, model_name: str, api_key: str, agent
                                 "parts": [{"text": f"{system_prompt}\n\nUser Directive:\n{instruction}"}]
                             }
                         ],
-                        "generationConfig": {
-                            "temperature": 0.7,
-                            "maxOutputTokens": 2048
-                        }
+                        "generationConfig": gen_config,
                     }
                     
                     req = urllib.request.Request(
@@ -412,7 +415,7 @@ def execute_via_provider_sdk(provider: str, model_name: str, api_key: str, agent
                         method="POST"
                     )
                     
-                    with urllib.request.urlopen(req, timeout=8.0) as response:
+                    with urllib.request.urlopen(req, timeout=6.0) as response:
                         res_data = json.loads(response.read().decode("utf-8"))
                         candidates = res_data.get("candidates", [])
                         if candidates and "content" in candidates[0]:
@@ -491,30 +494,31 @@ def execute_agent_task_sync(
     crm_keywords = ["crm", "lead", "leads", "sheet", "sheets", "excel", "prospect", "prospects", "pipeline", "apex", "fintech", "sarah", "elena", "david", "sterling", "deal", "deals", "qualification", "outreach", "customer", "client", "contacts"]
     is_crm_query = any(k in lower_inst for k in crm_keywords)
 
-    try:
-        from workforce_crm import crm_fetch_leads, crm_get_integration_status
-        live_leads = crm_fetch_leads(limit=25)
-        integ_status = crm_get_integration_status()
-        
-        crm_summary = [
-            "=== REAL-TIME WORKFORCE CRM & GOOGLE SHEETS PIPELINE DATA ===",
-            f"• Database Engine: SQLite primary + Supabase PostgreSQL ({integ_status.get('supabase', {}).get('status', 'connected')})",
-            f"• Google Sheets Webhook: {'Active & Connected' if integ_status.get('google_sheets_crm', {}).get('webhook_configured') else 'Not configured'} (Real-time auto-sync on qualification/approval)",
-            f"• Total Active Enterprise Leads: {len(live_leads)}",
-            "• Live Leads Directory:"
-        ]
-        for ld in live_leads:
-            crm_summary.append(
-                f"  - Lead #{ld.get('id')}: {ld.get('name')} | {ld.get('title')} at {ld.get('company')} | "
-                f"Industry: {ld.get('industry')} | Deal Value: ${ld.get('deal_value', 0):,} | "
-                f"Score: {ld.get('qualification_score', 'N/A')}/100 ({ld.get('qualification_tier', 'UNRATED')}) | "
-                f"Status: {ld.get('status')} | Email: {ld.get('email')} | "
-                f"Intent Signal: {ld.get('intent_signal')} | "
-                f"Notes: {ld.get('qualification_notes')}"
-            )
-        augmented_parts.append("\n".join(crm_summary))
-    except Exception as crm_err:
-        logger.warning(f"Failed to append CRM context: {crm_err}")
+    if is_crm_query:
+        try:
+            from workforce_crm import crm_fetch_leads, crm_get_integration_status
+            live_leads = crm_fetch_leads(limit=25)
+            integ_status = crm_get_integration_status()
+            
+            crm_summary = [
+                "=== REAL-TIME WORKFORCE CRM & GOOGLE SHEETS PIPELINE DATA ===",
+                f"• Database Engine: SQLite primary + Supabase PostgreSQL ({integ_status.get('supabase', {}).get('status', 'connected')})",
+                f"• Google Sheets Webhook: {'Active & Connected' if integ_status.get('google_sheets_crm', {}).get('webhook_configured') else 'Not configured'} (Real-time auto-sync on qualification/approval)",
+                f"• Total Active Enterprise Leads: {len(live_leads)}",
+                "• Live Leads Directory:"
+            ]
+            for ld in live_leads:
+                crm_summary.append(
+                    f"  - Lead #{ld.get('id')}: {ld.get('name')} | {ld.get('title')} at {ld.get('company')} | "
+                    f"Industry: {ld.get('industry')} | Deal Value: ${ld.get('deal_value', 0):,} | "
+                    f"Score: {ld.get('qualification_score', 'N/A')}/100 ({ld.get('qualification_tier', 'UNRATED')}) | "
+                    f"Status: {ld.get('status')} | Email: {ld.get('email')} | "
+                    f"Intent Signal: {ld.get('intent_signal')} | "
+                    f"Notes: {ld.get('qualification_notes')}"
+                )
+            augmented_parts.append("\n".join(crm_summary))
+        except Exception as crm_err:
+            logger.warning(f"Failed to append CRM context: {crm_err}")
 
     augmented_parts.append(f"CURRENT TASK DIRECTIVE:\n{instruction}")
     
@@ -632,10 +636,17 @@ def llm_clarify_and_route_ceo(instruction: str, api_key: str) -> Dict[str, Any]:
     import urllib.request
     import json
 
-    candidate_models = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]
+    candidate_models = ["gemini-2.5-flash", "gemini-2.0-flash"]
     for m in candidate_models:
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key.strip()}"
+            gen_config = {
+                "temperature": 0.4,
+                "maxOutputTokens": 512,
+                "responseMimeType": "application/json",
+            }
+            if "2.5" in m:
+                gen_config["thinkingConfig"] = {"thinkingBudget": 0}
             payload = {
                 "contents": [
                     {
@@ -643,11 +654,7 @@ def llm_clarify_and_route_ceo(instruction: str, api_key: str) -> Dict[str, Any]:
                         "parts": [{"text": f"{system_instruction}\n\nIncoming Directive: \"{instruction}\""}]
                     }
                 ],
-                "generationConfig": {
-                    "temperature": 0.4,
-                    "maxOutputTokens": 1024,
-                    "responseMimeType": "application/json"
-                }
+                "generationConfig": gen_config,
             }
             req = urllib.request.Request(
                 url,
