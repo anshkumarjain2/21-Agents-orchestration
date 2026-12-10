@@ -27,10 +27,10 @@ import {
 } from "lucide-react";
 
 const API_BASE =
-  import.meta.env.VITE_API_URL ||
-  (typeof window !== "undefined" && window.location.origin.includes(":5173")
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
     ? "http://localhost:8000"
-    : "");
+    : (import.meta.env.VITE_API_URL || "https://mutli-model-agents-1.onrender.com").replace(/\/$/, "");
 
 export default function WorkforceHub({ isOpen, onClose, onShowToast }) {
   const [directive, setDirective] = useState(
