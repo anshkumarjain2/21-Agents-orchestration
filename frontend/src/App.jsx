@@ -912,11 +912,10 @@ What directive shall we dispatch first?`,
     setIsChatSending(true);
     if (isSoundEnabled) playChime("send");
 
-    // 2. CRITICAL: Only show multi-agent CEO delegation UI when explicitly requested
-    const lowerMsg = textToSend.toLowerCase();
-    const isExplicitDelegation = currentAssignee.backendId === "ceo" &&
-      ["delegate", "mobilize", "task force", "assign to all", "all departments", "cross-functional squad"].some((kw) => lowerMsg.includes(kw));
-    const isCeo = isExplicitDelegation;
+    // 2. CRITICAL: Delegate real tasks to the relevant department; keep greetings/casual chat 1-on-1
+    const lowerMsg = textToSend.trim().toLowerCase();
+    const isGreetingOrCasual = /^(hi+|hey+|hello+|yo+|sup+|greetings|good\s+(morning|afternoon|evening)|who\s+are\s+you|who\s+r\s+u|what\s+do\s+you\s+do|what\s+is\s+your\s+role|introduce\s+yourself|how\s+are\s+you|thanks|thank\s+you|help)([!.,?\s]*)$/.test(lowerMsg);
+    const isCeo = currentAssignee.backendId === "ceo" && !isGreetingOrCasual;
     if (isCeo) {
       // Intelligently detect which department is concerned
       const lower = textToSend.toLowerCase();

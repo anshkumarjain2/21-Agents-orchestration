@@ -248,11 +248,16 @@ async def run_task(payload: RunTaskRequest):
         )
 
     try:
-        # Only invoke enterprise multi-employee delegation if explicitly requested
+        # Delegate real tasks to the relevant department; keep greetings/casual chat 1-on-1
+        import re
         inst_lower = payload.instruction.strip().lower()
-        should_delegate = payload.target_agent_id == "ceo" and any(
-            kw in inst_lower for kw in ["delegate", "mobilize", "task force", "assign to all", "all departments", "cross-functional squad"]
-        )
+        is_greeting_or_casual = bool(re.match(
+            r"^(hi+|hey+|hello+|yo+|sup+|greetings|good\s+(morning|afternoon|evening)|"
+            r"who\s+are\s+you|who\s+r\s+u|what\s+do\s+you\s+do|what\s+is\s+your\s+role|"
+            r"introduce\s+yourself|how\s+are\s+you|thanks|thank\s+you|help)([!.,?\s]*)$",
+            inst_lower,
+        ))
+        should_delegate = payload.target_agent_id == "ceo" and not is_greeting_or_casual
 
         if should_delegate:
             result = await asyncio.to_thread(
