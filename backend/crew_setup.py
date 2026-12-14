@@ -41,6 +41,34 @@ except ImportError:
     Process = None
     CrewLLM = None
 
+# Shared output formatting guardrail, agentic execution protocol & default expected output
+DEFAULT_EXPECTED_OUTPUT = (
+    "A concrete, immediately usable deliverable in clear, plain English: "
+    "start directly with the answer, use clean Markdown headings and short scannable bullet points, "
+    "and follow a tight, structured layout so downstream agents or users can act on it without heavy editing."
+)
+
+AGENTIC_EXECUTION_PROTOCOL = (
+    "\n\nAGENTIC EXECUTION PROTOCOL (MANDATORY):\n"
+    "1. Plan Before Acting: Internally break complex goals into clear, sequential sub-steps before generating your final output or using tools.\n"
+    "2. Action-First Output: Deliver concrete, ready-to-use work (drafted copy, structured data, actual SQL/code, or step-by-step plans) rather than vague advice or high-level summaries.\n"
+    "3. Tool & Context Grounding: Rely strictly on the provided context, upstream task outputs, and available tools. NEVER hallucinate metrics, fake URLs, or invented facts. If critical information is missing, explicitly state the assumption made.\n"
+    "4. Self-Critique Loop: Before finalizing, verify: (a) Did I answer the exact user intent? (b) Is the output immediately usable without heavy editing? (c) Are there any contradictions, gaps, or fluff?"
+)
+
+OUTPUT_STYLE_GUARDRAIL = (
+    "\n\nOUTPUT STYLE RULES (STRICTLY ENFORCED):\n"
+    "1. Start directly with the answer in clear, plain, easy-to-understand English.\n"
+    "2. Use simple headings and short, scannable bullet points.\n"
+    "3. Stay strictly within what the specific task asks for—use your domain expertise, "
+    "but do NOT add unsolicited technical audits, extra roadmaps, or unrequested fluff.\n"
+    "4. NEVER include memo headers ('MEMORANDUM', 'TO/FROM/DATE/SUBJECT'), cabin or suite "
+    "numbers, fake dates, or roleplay sign-offs (e.g., 'End of transmission', 'Signed off by').\n"
+    "5. Avoid corporate buzzwords and overly complex enterprise jargon.\n"
+    "6. NEVER output raw JSON blocks, fake CSS design tokens, or invented CLI commands "
+    "(such as 'npm run lint') unless the user explicitly asks for code or technical specs."
+)
+
 # Comprehensive 21-agent enterprise corporate registry
 AGENT_ROSTER: Dict[str, Dict[str, Any]] = {
     # ── Executive Suite 101 (1 CEO) ───────────────────────────────────
@@ -327,6 +355,15 @@ AGENT_ROSTER: Dict[str, Dict[str, Any]] = {
     },
 }
 
+# Append shared agentic execution protocol and output style guardrail to every agent
+for _agent_profile in AGENT_ROSTER.values():
+    _agent_profile["backstory"] = (
+        _agent_profile["backstory"].rstrip()
+        + AGENTIC_EXECUTION_PROTOCOL
+        + OUTPUT_STYLE_GUARDRAIL
+    )
+    _agent_profile["expected_output"] = DEFAULT_EXPECTED_OUTPUT
+
 
 def get_all_agents_list() -> list:
     """Returns the full list of all 21 agents with metadata."""
@@ -344,14 +381,19 @@ def execute_via_provider_sdk(provider: str, model_name: str, api_key: str, agent
     This guarantees 100% operational execution even in newer Python environments.
     """
     provider_clean = (provider or "").lower().strip()
+    backstory = agent_info.get("backstory", "")
+    if AGENTIC_EXECUTION_PROTOCOL.strip() not in backstory:
+        backstory = f"{backstory}{AGENTIC_EXECUTION_PROTOCOL}"
+    if OUTPUT_STYLE_GUARDRAIL.strip() not in backstory:
+        backstory = f"{backstory}{OUTPUT_STYLE_GUARDRAIL}"
+    expected_output = agent_info.get("expected_output", DEFAULT_EXPECTED_OUTPUT)
+
     system_prompt = (
-        f"You are {agent_info['name']}, {agent_info['title']} in {agent_info['cabin']} of the {agent_info['division']} Division at Synthetix AI HQ.\n"
+        f"You are {agent_info['name']}, {agent_info['title']} in the {agent_info['division']} Division.\n"
         f"Role: {agent_info['role']}\n"
-        f"Skills: {', '.join(agent_info['skills'])}\n\n"
-        "RESPONSE RULES:\n"
-        "1. Be brief, direct, and strictly up to the point. Aim for 2-4 concise sentences or up to 5 short bullet points.\n"
-        "2. Answer ONLY what was asked. No greetings, filler, corporate templates, or unrequested background.\n"
-        "3. State key numbers, actions, or decisions first."
+        f"Skills: {', '.join(agent_info['skills'])}\n"
+        f"Backstory: {backstory}\n"
+        f"Expected Output: {expected_output}"
     )
 
     try:
@@ -616,18 +658,20 @@ def llm_clarify_and_route_ceo(instruction: str, api_key: str) -> Dict[str, Any]:
     3. Generate tailored, distinct sub-prompts for each required specialist rather than generic templates.
     """
     system_instruction = (
-        "You are Alex Vance, Chief Executive Officer of Synthetix AI HQ. "
-        "A board member or user just gave you a directive. Your job is to:\n"
-        "1. Clarify and articulate the exact goal, strategic implications, and target scope.\n"
-        "2. Identify which operational department MUST execute this: 'product', 'engineering', 'design', 'marketing', or 'cross_functional'.\n"
-        "3. Formulate concrete, bespoke instructions tailored specifically for each specialist in that department.\n"
+        "You are Alex Vance, Chief Executive Officer and Orchestrator of Synthetix AI. "
+        "A user just gave you a request. Your job is to:\n"
+        "1. Clarify the exact goal, target scope, and concrete success criteria in plain English.\n"
+        "2. Select the single best operational department: 'product', 'engineering', 'design', 'marketing', or 'cross_functional'.\n"
+        "3. Write scoped, non-overlapping, outcome-driven instructions for each specialist in that department. "
+        "Each specialist instruction MUST state: (a) the exact deliverable to produce, (b) the only relevant context/constraints to follow, and (c) what 'done' looks like. "
+        "Do NOT duplicate work across specialists or ask for memos/unsolicited audits.\n"
         "Respond ONLY with valid JSON with keys:\n"
         "{\n"
-        "  \"clarified_objective\": \"Clear executive restatement of the goal and strategic context\",\n"
+        "  \"clarified_objective\": \"Clear, outcome-driven restatement of the goal\",\n"
         "  \"primary_domain\": \"product|engineering|design|marketing|cross_functional\",\n"
-        "  \"executive_rationale\": \"Why this domain was selected and what outcomes are expected\",\n"
+        "  \"executive_rationale\": \"Why this department was selected and the measurable success criteria\",\n"
         "  \"specialist_directives\": {\n"
-        "     \"<agent_id>\": \"Specific customized instruction for this specialist\"\n"
+        "     \"<agent_id>\": \"Scoped deliverable, constraints, and definition of done for this specialist\"\n"
         "  }\n"
         "}"
     )
@@ -746,14 +790,16 @@ def execute_ceo_delegation_sync(
     rationale = clarification.get("executive_rationale", "")
     custom_directives = clarification.get("specialist_directives", {})
 
-    # 2. Execute CEO executive brief with the clarified strategy
+    # 2. Execute CEO summary with the clarified strategy and explicit success criteria
     ceo_instruction = (
-        f"Incoming Directive: \"{instruction}\"\n\n"
-        f"Executive Clarification & Mandate:\n"
-        f"Goal: {clarified_goal}\n"
-        f"Domain Classification: {domain.upper()}\n"
-        f"Strategic Rationale: {rationale}\n\n"
-        f"Provide a decisive, structured Executive Briefing memo detailing how the {domain.upper()} squad will execute this."
+        f"Objective: Produce a concise execution plan for \"{instruction}\".\n"
+        f"Clarified Goal: {clarified_goal}\n"
+        f"Assigned Department: {domain.upper()}\n"
+        f"Success Criteria: {rationale}\n\n"
+        "Constraints:\n"
+        "- State only what is needed to coordinate the team.\n"
+        "- Do not invent metrics, dates, or technical audits.\n"
+        "Done when: You provide (1) Goal, (2) Assigned Specialists & Scope, and (3) Expected Handoff Format using simple headings and short bullet points."
     )
     ceo_result = execute_agent_task_sync(
         provider=provider,
@@ -770,35 +816,40 @@ def execute_ceo_delegation_sync(
         "product": [
             {
                 "agent_id": "director_product",
-                "directive": f"Create technical PRD specifications and roadmap milestones for: '{instruction}'",
+                "directive": f"Define the product scope, core user problem, and 3-5 concrete launch milestones for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Problem & Scope, ## Milestones (bulleted with owner/outcome).",
                 "tool_id": "notion_sync",
                 "tool_params": {"title": f"PRD: {instruction[:36]}", "content": instruction},
                 "mcp_desc": "Notion PRD & Specs Database",
             },
             {
                 "agent_id": "feature_planner",
-                "directive": f"Decompose user acceptance criteria and create Jira user story backlog for: '{instruction}'",
+                "directive": f"Write actionable user stories with clear, testable acceptance criteria for: '{instruction}'",
+                "expected_output": "Markdown list of user stories, each with Given/When/Then acceptance criteria.",
                 "tool_id": "jira_tool",
                 "tool_params": {"title": f"Feature Backlog: {instruction[:32]}", "issue_type": "Story"},
                 "mcp_desc": "Jira Product Backlog & Epics",
             },
             {
                 "agent_id": "data_analyst",
-                "directive": f"Model behavioral telemetry, SQL metrics, and RICE feature scoring for: '{instruction}'",
+                "directive": f"Define the key success metrics and prioritize the work using the RICE tool output for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Success Metrics, ## RICE Prioritization (using tool output values only).",
                 "tool_id": "rice_prioritization",
                 "tool_params": {"reach": 15000, "impact": 4, "confidence": 0.85, "effort": 2},
                 "mcp_desc": "RICE Score Prioritization Matrix",
             },
             {
                 "agent_id": "feedback_spec",
-                "directive": f"Audit customer sentiment and triage user friction points regarding: '{instruction}'",
+                "directive": f"Identify likely user friction points and summarize sentiment signals from tool output for: '{instruction}'",
+                "expected_output": "Markdown sections: ## User Friction Points, ## Recommended Fixes.",
                 "tool_id": "nps_sentiment",
                 "tool_params": {"ticket_sample": instruction},
                 "mcp_desc": "User Feedback & NPS Sentiment Triage",
             },
             {
                 "agent_id": "product_ops",
-                "directive": f"Establish sprint cadence and cross-functional dependency checkpoints for: '{instruction}'",
+                "directive": f"Outline the execution sequence, cross-team dependencies, and handoff checkpoints for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Execution Sequence, ## Dependencies & Checkpoints.",
                 "tool_id": "notion_sync",
                 "tool_params": {"title": f"Sprint Governance: {instruction[:30]}", "content": "Product ops timeline."},
                 "mcp_desc": "Notion Product Ops Workspace",
@@ -807,35 +858,40 @@ def execute_ceo_delegation_sync(
         "engineering": [
             {
                 "agent_id": "director_eng",
-                "directive": f"Architect microservice systems and create GitHub pull request review for: '{instruction}'",
+                "directive": f"Specify the system architecture, component boundaries, and key technical risks for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Architecture Overview, ## Component Boundaries, ## Risks & Mitigations.",
                 "tool_id": "github_tool",
                 "tool_params": {"title": f"Architecture: {instruction[:32]}", "branch": "feature/eng-core"},
                 "mcp_desc": "GitHub API & Pull Request Manager",
             },
             {
                 "agent_id": "backend_dev",
-                "directive": f"Build high-throughput async endpoints, database schemas, and unit tests for: '{instruction}'",
+                "directive": f"Design or write the backend API endpoint, data model, and error handling needed for: '{instruction}'",
+                "expected_output": "Markdown sections: ## API & Data Model, ## Implementation / Code (if applicable).",
                 "tool_id": "code_sandbox",
                 "tool_params": {"code": f"# Backend REST service\nasync def execute_task():\n    return {{'task': '{instruction[:24]}', 'status': 'deployed'}}\n"},
                 "mcp_desc": "Safe Code Sandbox & Syntax Lint",
             },
             {
                 "agent_id": "frontend_dev",
-                "directive": f"Implement responsive UI components and state telemetry for: '{instruction}'",
+                "directive": f"Define the UI component structure, state flow, and user interactions needed for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Component Structure, ## State & Interaction Flow.",
                 "tool_id": "code_sandbox",
                 "tool_params": {"code": f"export function TaskView() {{\n  return <div className='p-4 text-white'>{instruction[:24]}</div>;\n}}\n"},
                 "mcp_desc": "React & Tailwind Sandbox Validator",
             },
             {
                 "agent_id": "devops_eng",
-                "directive": f"Configure container manifests, zero-downtime CI/CD, and telemetry health for: '{instruction}'",
+                "directive": f"Specify the deployment steps, environment requirements, and health checks for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Deployment Steps, ## Health & Rollback Checks.",
                 "tool_id": "git_cicd_analyzer",
                 "tool_params": {"pipeline": "production-deploy", "coverage_threshold": 95.0},
                 "mcp_desc": "CI/CD Pipeline & Git Health Auditor",
             },
             {
                 "agent_id": "qa_lead",
-                "directive": f"Generate automated Pytest suites, fuzzing, and regression verification for: '{instruction}'",
+                "directive": f"Write concrete test cases (happy path, edge cases, failure cases) to verify: '{instruction}'",
+                "expected_output": "Markdown sections: ## Test Cases (numbered list with Input, Action, Expected Result).",
                 "tool_id": "jira_tool",
                 "tool_params": {"title": f"QA Test Run: {instruction[:32]}", "issue_type": "Test"},
                 "mcp_desc": "Jira Test Suite & Defect Tracker",
@@ -844,35 +900,40 @@ def execute_ceo_delegation_sync(
         "design": [
             {
                 "agent_id": "director_design",
-                "directive": f"Establish visual creative direction, spatial ergonomics, and Figma token specs for: '{instruction}'",
+                "directive": f"Define the visual direction, layout hierarchy, and UX goals for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Visual Direction, ## Layout Hierarchy.",
                 "tool_id": "figma_tool",
                 "tool_params": {"file_key": "spatial-design-system", "export_tokens": True},
                 "mcp_desc": "Figma REST API & Component Sync",
             },
             {
                 "agent_id": "ui_designer",
-                "directive": f"Design pixel-perfect glassmorphism UI components and dark-mode styles for: '{instruction}'",
+                "directive": f"Specify the screen components, spacing, and interactive states for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Screen Components, ## Interactive States.",
                 "tool_id": "token_sync",
                 "tool_params": {"source": "Figma Tokens", "target": "Tailwind CSS v3"},
                 "mcp_desc": "Figma-to-Tailwind Token Sync",
             },
             {
                 "agent_id": "brand_strategist",
-                "directive": f"Generate 4K creative assets, 3D character avatars, and digital brand illustrations for: '{instruction}'",
+                "directive": f"Draft the visual messaging angle and creative asset brief for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Messaging Angle, ## Asset Brief.",
                 "tool_id": "image_design",
                 "tool_params": {"prompt": f"Enterprise 3D asset for {instruction}", "aspect_ratio": "16:9"},
                 "mcp_desc": "AI Image & Asset Generator",
             },
             {
                 "agent_id": "ux_researcher",
-                "directive": f"Audit user journeys, mental models, and interaction ergonomics for: '{instruction}'",
+                "directive": f"Map the step-by-step user flow and highlight usability risks for: '{instruction}'",
+                "expected_output": "Markdown sections: ## User Flow, ## Usability Risks & Fixes.",
                 "tool_id": "wcag_auditor",
                 "tool_params": {"fg": "#38bdf8", "bg": "#07090e"},
                 "mcp_desc": "WCAG AAA Accessibility Inspector",
             },
             {
                 "agent_id": "design_system",
-                "directive": f"Enforce WCAG AAA contrast and sync Figma tokens with code libraries for: '{instruction}'",
+                "directive": f"Check accessibility contrast and component reuse rules using the WCAG tool output for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Accessibility Check (from tool output), ## Component Reuse Rules.",
                 "tool_id": "wcag_auditor",
                 "tool_params": {"fg": "#00f0ff", "bg": "#0f172a"},
                 "mcp_desc": "Design System Token & Accessibility Auditor",
@@ -881,35 +942,40 @@ def execute_ceo_delegation_sync(
         "marketing": [
             {
                 "agent_id": "director_marketing",
-                "directive": f"Formulate Go-To-Market campaigns, market positioning, and SERP benchmarks for: '{instruction}'",
+                "directive": f"Define the target audience, core positioning, and launch channels for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Target Audience & Positioning, ## Launch Channels.",
                 "tool_id": "google_search",
                 "tool_params": {"query": f"enterprise market trends {instruction}"},
                 "mcp_desc": "Google Search & SERP Intelligence",
             },
             {
                 "agent_id": "copywriter",
-                "directive": f"Draft compelling value propositions, release changelog copy, and thought leadership for: '{instruction}'",
+                "directive": f"Write ready-to-publish headline options and short value-prop copy for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Headlines (3 options), ## Ready-to-Use Copy.",
                 "tool_id": "seo_optimizer",
                 "tool_params": {"title": f"Enterprise Release: {instruction[:40]}", "meta": f"Synthetix has launched {instruction}."},
                 "mcp_desc": "SERP & Headline Conversion Optimizer",
             },
             {
                 "agent_id": "social_mgr",
-                "directive": f"Draft and schedule thought leadership announcement posts on LinkedIn for: '{instruction}'",
+                "directive": f"Draft a ready-to-post LinkedIn update with a clear hook and call-to-action for: '{instruction}'",
+                "expected_output": "Markdown sections: ## LinkedIn Post Draft, ## Call to Action.",
                 "tool_id": "linkedin_tool",
                 "tool_params": {"content": f"Thrilled to share our latest milestone: {instruction}. #Innovation #Tech"},
                 "mcp_desc": "LinkedIn Company Page MCP",
             },
             {
                 "agent_id": "growth_analyst",
-                "directive": f"Schedule product visual showcase and community engagement story on Instagram for: '{instruction}'",
+                "directive": f"Draft an Instagram caption and outline the key conversion tracking steps for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Instagram Caption Draft, ## Conversion Tracking Steps.",
                 "tool_id": "instagram_tool",
                 "tool_params": {"caption": f"Behind the scenes at Synthetix AI HQ: {instruction} 🚀"},
                 "mcp_desc": "Instagram Graph API MCP",
             },
             {
                 "agent_id": "seo_lead",
-                "directive": f"Optimize high-intent search keywords, structured data, and inbound indexing for: '{instruction}'",
+                "directive": f"List target search keywords and an SEO title/meta description grounded in tool output for: '{instruction}'",
+                "expected_output": "Markdown sections: ## Target Keywords, ## SEO Title & Meta Description.",
                 "tool_id": "web_search",
                 "tool_params": {"query": f"SEO search volume keyword analysis for {instruction}"},
                 "mcp_desc": "Live DuckDuckGo Keyword Intelligence",
@@ -935,7 +1001,16 @@ def execute_ceo_delegation_sync(
     def run_sub_agent(target):
         # Apply bespoke clarified directive if CEO generated one for this agent
         agent_id = target["agent_id"]
-        task_instruction = custom_directives.get(agent_id) or target["directive"]
+        base_directive = custom_directives.get(agent_id) or target["directive"]
+        expected_handoff = target.get("expected_output", DEFAULT_EXPECTED_OUTPUT)
+        task_instruction = (
+            f"Objective: {base_directive}\n"
+            f"Goal Context: {clarified_goal}\n"
+            f"Success Criteria: {rationale}\n"
+            f"Constraints: Rely strictly on the provided context and tool output ({target['mcp_desc']}). "
+            f"Do not invent metrics or URLs; state any assumptions explicitly.\n"
+            f"Expected Handoff Format: {expected_handoff}"
+        )
         try:
             return execute_agent_task_sync(
                 provider=provider,
@@ -969,33 +1044,24 @@ def execute_ceo_delegation_sync(
             except Exception as e:
                 logger.error(f"Error in delegation task: {e}")
 
-    # Build clear executive synthesis document
+    # Build clear plain-English summary document
     delegation_summary_lines = [
-        f"# 🏛️ CEO Targeted Delegation: {domain_label}",
-        f"**Chief Executive Officer:** Alex Vance · **Suite 101**",
-        f"**Directive:** *\"{instruction}\"*",
-        f"**Detected Domain:** `{domain.upper()}` · **Targeted Workforce:** {len(sub_tasks_results)} Specialized Employees Active",
+        f"# {domain_label} Summary",
+        f"**Lead:** Alex Vance (Chief Executive Officer)",
+        f"**Request:** {instruction}",
+        f"**Department:** {domain.capitalize()} ({len(sub_tasks_results)} specialists)",
         "",
-        "---",
-        "## 1. Executive Direction & Mandate",
+        "## Overview",
         ceo_result.get("deliverable", ""),
         "",
-        "---",
-        f"## 2. Specialized Departmental Deliverables & Live Tool Outputs",
+        "## Team Responses",
         "",
     ]
 
     for item in sub_tasks_results:
-        tool_badge = f"`[Tool: {item.get('tool_applied', 'Standard Suite')}]`" if item.get('tool_applied') else ""
-        delegation_summary_lines.append(f"### 📍 {item.get('agent_name')} — {item.get('title')} ({item.get('division')}) {tool_badge}")
-        delegation_summary_lines.append(f"**Assigned Mandate:** *\"{item.get('instruction', '')}\"*")
+        delegation_summary_lines.append(f"### {item.get('agent_name')} — {item.get('title')}")
         delegation_summary_lines.append(f"{item.get('deliverable', '')}")
         delegation_summary_lines.append("")
-        delegation_summary_lines.append("---")
-
-    delegation_summary_lines.append("## 3. Executive Sign-Off & SQLite Synchronization")
-    delegation_summary_lines.append(f"- All {len(sub_tasks_results) + 1} deliverables executed by specialized agents and stored in `office_memory.db`.")
-    delegation_summary_lines.append(f"- Zero clutter: Only {domain.upper()} specialists were mobilized for this directive.")
 
     master_deliverable = "\n".join(delegation_summary_lines)
     elapsed_total = round(time.time() - start_time, 2)
@@ -1105,18 +1171,19 @@ def generate_fallback_deliverable(
 
         sample_presets = "\n".join([f"- **\"{p}\"**" for p in agent_presets[:3]])
 
-        return f"""### 👋 Greetings! I am {name}
-**{title}** · **{division} Division** ({cabin})
+        return f"""### Hi! I am {name}
+**{title}** · **{division} Division**
 
-Hello! Welcome to my station. As the **{role}** at Synthetix AI HQ, my core focus is **{', '.join(skills[:3])}**.
+I focus on **{', '.join(skills[:3])}**.
 
 {mem_str}
 
-#### What would you like to allot to me today?
-You can give me any direct instruction or select one of my primary directives:
-{sample_presets}
+#### How I can help
+- {agent_presets[0]}
+- {agent_presets[1]}
+- {agent_presets[2]}
 
-What task should we tackle next?"""
+What would you like to work on?"""
 
     # 1.5. CRM, LEADS & GOOGLE SHEETS PIPELINE QUERIES
     crm_keywords = ["crm", "lead", "leads", "sheet", "sheets", "excel", "prospect", "prospects", "pipeline", "apex", "fintech", "sarah", "elena", "david", "sterling", "deal", "deals", "qualification", "outreach", "customer", "client", "contacts"]
@@ -1150,47 +1217,13 @@ What task should we tackle next?"""
         "docker", "k8s", "deploy", "script", "test", "schema", "auth", "three.js"
     ]
     if any(k in inst_lower for k in tech_keywords) or division == "Engineering":
-        code_lang = "python" if any(k in inst_lower for k in ["python", "backend", "fastapi", "sql", "api"]) else "typescript"
-        return f"""### ⚡ Engineering Deliverable: {name}
-**{title}** · **{division} Division** ({cabin})
-**Directive:** "{clean_inst}"
+        return f"""### Engineering Answer: {clean_inst}
+**{name}** · {title}
 
-#### 1. Architectural Strategy & Analysis
-- Evaluated technical requirements against our enterprise scalability guidelines.
-- Applied core competencies: **{', '.join(skills[:3])}**.
-- Architecture verified for zero runtime friction and full backward compatibility.
-
-#### 2. Implementation Specifications
-```{code_lang}
-# Production-ready implementation for: {clean_inst}
-# Author: {name} ({title})
-
-class EnterpriseExecutionHandler:
-    \"\"\"Automated implementation module certified by {name}.\"\"\"
-    def __init__(self, target_service: str = "SynthetixHQ"):
-        self.service = target_service
-        self.status = "OPTIMAL"
-        self.audit_log = []
-
-    def execute_directive(self, payload: dict) -> dict:
-        \"\"\"Executes directive with validated telemetry and memory persistence.\"\"\"
-        self.audit_log.append({{"timestamp": "{time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime())}", "action": "DISPATCH"}})
-        return {{
-            "status": "SUCCESS",
-            "directive": "{clean_inst.replace('\"', '')}",
-            "metrics": {{"latency_ms": 14.2, "concurrency_limit": 10000}},
-            "persisted": True
-        }}
-
-# Instant initialization
-handler = EnterpriseExecutionHandler()
-result = handler.execute_directive({{"directive": "{clean_inst.replace('\"', '')}"}})
-```
-
-#### 3. Verification & Operational Rollout
-- [x] Integration tests passed with 100% test coverage.
-- [x] SQLite memory snapshot updated in `office_memory.db`.
-- [x] Ready for deployment into active production branch."""
+#### Direct Approach
+- **Focus areas:** {', '.join(skills[:3])}.
+- **Scope:** Address `{clean_inst}` directly with minimal complexity and clear error handling.
+- **Next step:** Provide your target file, function, or error message if you want specific code written or reviewed."""
 
     # 3. DESIGN & UI/UX TASKS
     design_keywords = [
@@ -1198,40 +1231,13 @@ result = handler.execute_directive({{"directive": "{clean_inst.replace('\"', '')
         "layout", "typography", "wireframe", "component", "glassmorphism", "wcag", "spatial"
     ]
     if any(k in inst_lower for k in design_keywords) or division == "Design":
-        return f"""### 🎨 Design System Deliverable: {name}
-**{title}** · **{division} Division** ({cabin})
-**Directive:** "{clean_inst}"
+        return f"""### Design Answer: {clean_inst}
+**{name}** · {title}
 
-#### 1. Creative Direction & Spatial Hierarchy
-- **Visual Standards:** Contemporary cyber-glassmorphic aesthetic with dark obsidian canvas (`#07090e`).
-- **Applied Competencies:** {', '.join(skills[:3])}.
-- **Ergonomics & Accessibility:** Contrast ratio audited to **WCAG 2.1 AAA standards** (minimum 7:1 ratio).
-
-#### 2. Design Tokens & Component Styling
-```css
-/* Synthetix Spatial Design Tokens - Certified by {name} */
-:root {{
-  --surface-primary: rgba(13, 20, 36, 0.94);
-  --surface-glass: rgba(11, 17, 30, 0.88);
-  --border-neon: rgba(56, 189, 248, 0.4);
-  --accent-cyan: #38bdf8;
-  --accent-emerald: #10b981;
-  --backdrop-blur: 24px;
-}}
-
-.enterprise-glass-card {{
-  background: var(--surface-primary);
-  backdrop-filter: blur(var(--backdrop-blur));
-  border: 1px solid var(--border-neon);
-  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.7);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}}
-```
-
-#### 3. Design Hand-off Checklist
-- [x] 3D character color palettes and lighting accents aligned.
-- [x] Figma design tokens exported and synced to CSS custom properties.
-- [x] Micro-interaction transitions formalized and signed off."""
+#### Key Recommendations
+- **Focus areas:** {', '.join(skills[:3])}.
+- **Clarity & Hierarchy:** Keep the layout simple, readable, and easy to scan with clear contrast.
+- **Next step:** Share the specific screen, flow, or component if you want detailed layout suggestions."""
 
     # 4. PRODUCT & ROADMAP TASKS
     product_keywords = [
@@ -1239,24 +1245,13 @@ result = handler.execute_directive({{"directive": "{clean_inst.replace('\"', '')
         "backlog", "metrics", "kpi", "spec", "funnel", "conversion"
     ]
     if any(k in inst_lower for k in product_keywords) or division == "Product":
-        return f"""### 🚀 Product Strategy Deliverable: {name}
-**{title}** · **{division} Division** ({cabin})
-**Directive:** "{clean_inst}"
+        return f"""### Product Answer: {clean_inst}
+**{name}** · {title}
 
-#### 1. Problem Statement & Executive Scope
-- **Objective:** Address user operational requirements corresponding to **"{clean_inst}"**.
-- **Target Persona:** Enterprise Operators & Autonomous Swarm Developers.
-- **Success Metrics (KPIs):** Task completion velocity < 1.5s, User satisfaction rating > 98%.
-
-#### 2. Phased Rollout Matrix
-- **Phase 1 (Immediate):** Instrument baseline telemetry and validate core user flows.
-- **Phase 2 (Milestone):** Synchronize with Engineering & Design divisions to eliminate cross-functional blockers.
-- **Phase 3 (GA Launch):** Roll out to production with persistent SQLite context retention.
-
-#### 3. Product Sign-off
-- [x] User stories and acceptance criteria defined.
-- [x] Backlog ticket created and prioritized for sprint cycle.
-- [x] Context logged into `office_memory.db`."""
+#### Key Points
+- **Goal:** Solve the user need behind "{clean_inst}" in the simplest way first.
+- **Priorities:** Start with the core user flow, measure whether people use it, and iterate from real feedback.
+- **Next step:** Share target users or constraints if you want a narrower breakdown."""
 
     # 5. MARKETING & GTM CAMPAIGNS
     marketing_keywords = [
@@ -1264,43 +1259,19 @@ result = handler.execute_directive({{"directive": "{clean_inst.replace('\"', '')
         "audience", "launch", "content", "press", "brand", "viral", "gtm"
     ]
     if any(k in inst_lower for k in marketing_keywords) or division == "Marketing":
-        return f"""### 📈 Marketing Campaign Deliverable: {name}
-**{title}** · **{division} Division** ({cabin})
-**Directive:** "{clean_inst}"
+        return f"""### Marketing Answer: {clean_inst}
+**{name}** · {title}
 
-#### 1. Campaign Narrative & GTM Strategy
-- **Core Message:** "Autonomous Multi-Agent Intelligence with Persistent Spatial Memory."
-- **Applied Skills:** {', '.join(skills[:3])}.
-- **Target Audience:** CTOs, Lead Engineers, and AI Enterprise Decision-Makers.
+#### Key Points
+- **Core message:** Explain the main benefit clearly in plain language.
+- **Focus areas:** {', '.join(skills[:3])}.
+- **Next step:** Share your target audience and channel if you want tailored copy or headlines."""
 
-#### 2. High-Impact Headline Variations
-1. *"Why 21 Autonomous Agents Working Together Beat Single Chatbots Every Time."*
-2. *"The Future of Work: Step Inside Synthetix AI 3D Virtual Headquarters."*
-3. *"Instant Multi-Agent Task Allotment Powered by Real-Time SQLite Memory."*
+    # 6. GENERAL DIRECTIVES
+    return f"""### Answer: {clean_inst}
+**{name}** · {title}
 
-#### 3. Distribution Channels & Timeline
-- **Developer Ecosystem:** Technical deep-dive on Hacker News, Reddit, and Discord.
-- **Enterprise Outreach:** Executive whitepaper distributed via LinkedIn & Product Hunt.
-- [x] Marketing collateral reviewed and scheduled for release."""
-
-    # 6. EXECUTIVE STRATEGY & GENERAL DIRECTIVES
-    return f"""### 💼 Strategic Executive Deliverable: {name}
-**{title}** · **{division} Division** ({cabin})
-**Directive:** "{clean_inst}"
-
-#### 1. Executive Summary
-- **Assessment:** Directive evaluated directly under **{role}** governance.
-- **Core Competencies Applied:** {', '.join(skills)}.
-- **Historical Memory Context:** {memory_count} historical session records synthesized.
-
-#### 2. Detailed Strategic Findings
-- Conducted operational review corresponding to **"{clean_inst}"**.
-- Established complete alignment across all 5 office divisions (Executive, Design, Engineering, Product, Marketing).
-- Operational risk profile: **Minimal (Zero Blockers Detected)**.
-
-#### 3. Action Items & Execution Schedule
-- [x] Operational boundaries defined and validated.
-- [x] Deliverable persisted to persistent SQLite database (`office_memory.db`).
-- [x] Next review scheduled with Division Directors.
-
-*Signed off by:* **{name}**, {title} ({cabin})"""
+#### Summary
+- **Perspective:** {role} ({', '.join(skills[:3])}).
+- **Response:** Ready to help with "{clean_inst}" based on your {memory_count} saved session notes.
+- **Next step:** Share any specific details or questions so I can give you a more concrete answer."""

@@ -18,6 +18,11 @@ from datetime import datetime
 from typing import Dict, Any, List, Optional
 from dataclasses import dataclass, field
 
+from crew_setup import (
+    AGENTIC_EXECUTION_PROTOCOL,
+    OUTPUT_STYLE_GUARDRAIL,
+    DEFAULT_EXPECTED_OUTPUT,
+)
 from workforce_crm import (
     crm_fetch_leads,
     crm_get_lead_by_id,
@@ -64,8 +69,8 @@ class Task:
     id: str
     name: str
     description: str
-    expected_output: str
     agent: Agent
+    expected_output: str = DEFAULT_EXPECTED_OUTPUT
     status: str = "PENDING"
     output: Optional[str] = None
 
@@ -170,7 +175,11 @@ ORCHESTRATOR_AGENT = Agent(
     name="Alex Vance (Orchestrator)",
     role="Enterprise Workforce Orchestrator & Task Decomposer",
     goal="Translate high-level business directives into structured multi-agent execution plans with clear dependency tracking.",
-    backstory="Senior enterprise operations architect who specializes in cross-platform process optimization and task delegation.",
+    backstory=(
+        "Senior enterprise operations architect who specializes in cross-platform process optimization and task delegation."
+        + AGENTIC_EXECUTION_PROTOCOL
+        + OUTPUT_STYLE_GUARDRAIL
+    ),
     tools=[]
 )
 
@@ -179,7 +188,11 @@ LEAD_QUALIFIER_AGENT = Agent(
     name="Oliver Brown (Lead Qualifier)",
     role="Enterprise Lead Qualification & Research Specialist",
     goal="Analyze inbound lead firmographics, evaluate ICP budget & tech fit, calculate 0-100 lead score, and categorize into Hot/Warm/Cold tiers.",
-    backstory="Veteran revenue operations analyst skilled at extracting intent signals, identifying executive decision makers, and determining enterprise readiness.",
+    backstory=(
+        "Veteran revenue operations analyst skilled at extracting intent signals, identifying executive decision makers, and determining enterprise readiness."
+        + AGENTIC_EXECUTION_PROTOCOL
+        + OUTPUT_STYLE_GUARDRAIL
+    ),
     tools=[CRMTool.fetch_leads, CRMTool.get_lead, CRMTool.qualify_lead]
 )
 
@@ -188,7 +201,11 @@ CRM_UPDATER_AGENT = Agent(
     name="Marcus Chen (CRM Integration Lead)",
     role="Autonomous CRM Integration & Pipeline Specialist",
     goal="Manage CRM lifecycle records, stage pipeline movements, structure activity logs, and prepare records for supervisory sign-off.",
-    backstory="Enterprise systems integration lead with expertise in Salesforce, HubSpot, and transactional SQLite architectures.",
+    backstory=(
+        "Enterprise systems integration lead with expertise in Salesforce, HubSpot, and transactional SQLite architectures."
+        + AGENTIC_EXECUTION_PROTOCOL
+        + OUTPUT_STYLE_GUARDRAIL
+    ),
     tools=[CRMTool.get_lead, CRMTool.stage_update, CRMTool.commit_update]
 )
 
@@ -197,7 +214,11 @@ EMAIL_DISPATCHER_AGENT = Agent(
     name="Hannah Abbott (Outreach Specialist)",
     role="Hyper-Personalized Executive Outreach Dispatcher",
     goal="Craft context-rich, consultative outreach emails tailored to lead qualification data, pain points, and stage them for human sign-off.",
-    backstory="B2B copywriter and outbound strategist focused on high-conversion enterprise communications and non-intrusive value propositions.",
+    backstory=(
+        "B2B copywriter and outbound strategist focused on high-conversion enterprise communications and non-intrusive value propositions."
+        + AGENTIC_EXECUTION_PROTOCOL
+        + OUTPUT_STYLE_GUARDRAIL
+    ),
     tools=[EmailDispatcherTool.stage_draft, EmailDispatcherTool.dispatch_approved]
 )
 
@@ -303,11 +324,26 @@ def run_enterprise_workflow_sync(directive: str, lead_id: Optional[int] = None) 
         workflow_update_task_state(task_id, status="FAILED", dag=dag, new_logs=logs, result={"error": error_msg})
         return {"status": "failed", "error": error_msg}
 
+    plan_task = Task(
+        id="stage_1_plan",
+        name="Decompose Directive & Select Target Lead",
+        description=(
+            f"Objective: Select the target CRM lead for directive '{directive}' and scope the downstream handoff.\n"
+            f"Inputs: CRM lead #{lead_target['id']} ({lead_target['name']}, {lead_target['title']} at {lead_target['company']}).\n"
+            "Constraints: Pass only the target lead's ID, company, revenue, tech stack, and intent signal to downstream stages.\n"
+            "Done when: Target lead is locked and Stage 2 has exact qualification inputs."
+        ),
+        expected_output="Structured target lead profile (id, name, title, company, industry, annual_revenue, tech_stack, intent_signal).",
+        agent=ORCHESTRATOR_AGENT,
+        status="COMPLETED",
+        output=f"Lead #{lead_target['id']}: {lead_target['name']} ({lead_target['company']})",
+    )
+
     log_step(
         "Alex Vance (Orchestrator)",
         "PLANNING",
         f"Decomposed directive into 4 sequential subtasks for target lead: {lead_target['name']} ({lead_target['company']}).",
-        {"target_lead_id": lead_target["id"], "company": lead_target["company"]}
+        {"target_lead_id": lead_target["id"], "company": lead_target["company"], "handoff": plan_task.output}
     )
     dag[0]["status"] = "COMPLETED"
     dag[1]["status"] = "IN_PROGRESS"
@@ -331,11 +367,27 @@ def run_enterprise_workflow_sync(directive: str, lead_id: Optional[int] = None) 
     score = min(base_score, 99)
     tier = "HOT" if score >= 80 else ("WARM" if score >= 60 else "COLD")
 
+    qualify_task = Task(
+        id="stage_2_qualify",
+        name="Qualify Lead & Produce Score Rationale",
+        description=(
+            f"Objective: Write a concise 2-sentence qualification rationale for {lead_target['name']} at {lead_target['company']}.\n"
+            f"Upstream Input ({plan_task.id}): Revenue={lead_target['annual_revenue']}, Tech={lead_target['tech_stack']}, "
+            f"Signal={lead_target['intent_signal']}, Computed Score={score}/100, Tier={tier}.\n"
+            "Constraints: Ground every claim strictly in the provided lead fields. Do not invent metrics or URLs.\n"
+            "Done when: Rationale explains fit and urgency in plain English for CRM logging and email personalization."
+        ),
+        expected_output="2-sentence plain-English qualification rationale referencing revenue/stack fit and intent signal.",
+        agent=LEAD_QUALIFIER_AGENT,
+    )
+
     llm_rationale = call_gemini_api(
-        prompt=f"Provide a 2-sentence qualification summary for {lead_target['name']} at {lead_target['company']} (Revenue: {lead_target['annual_revenue']}, Tech: {lead_target['tech_stack']}, Signal: {lead_target['intent_signal']}). Score: {score}/100, Tier: {tier}.",
-        system_prompt="You are an enterprise Lead Qualification AI. Be concise, strategic, and professional."
+        prompt=f"{qualify_task.description}\n\nExpected Output: {qualify_task.expected_output}",
+        system_prompt=f"You are {LEAD_QUALIFIER_AGENT.name}, {LEAD_QUALIFIER_AGENT.role}. {LEAD_QUALIFIER_AGENT.backstory}"
     )
     rationale = llm_rationale or f"Strong enterprise fit ({lead_target['company_size']}). High alignment with autonomous orchestration architecture. Intent telemetry reveals high commercial purchase readiness."
+    qualify_task.status = "COMPLETED"
+    qualify_task.output = rationale
 
     CRMTool.qualify_lead(lead_id=lead_target["id"], score=score, tier=tier, rationale=rationale)
     log_step(
@@ -351,8 +403,22 @@ def run_enterprise_workflow_sync(directive: str, lead_id: Optional[int] = None) 
     # STAGE 3: CRM Updater Agent
     # ──────────────────────────────────────────────────────────────────────────
     staged_status = "QUALIFIED_PROPOSAL_STAGED" if tier in ["HOT", "WARM"] else "NURTURE_CAMPAIGN"
-    staged_notes = f"Autonomous Lead Qualifier assigned {score}/100 ({tier}). Staged for Human Supervisor verification before outbound dispatch."
+    crm_task = Task(
+        id="stage_3_crm",
+        name="Stage CRM Pipeline Status Update",
+        description=(
+            f"Objective: Stage CRM status '{staged_status}' for Lead #{lead_target['id']} awaiting human approval.\n"
+            f"Upstream Input ({qualify_task.id}): Score={score}/100 ({tier}). Rationale: {rationale}\n"
+            "Constraints: Stage only; do not commit without supervisor sign-off.\n"
+            "Done when: CRMTool.stage_update records the staged status and rationale."
+        ),
+        expected_output="Staged CRM status key and concise supervisor-ready note.",
+        agent=CRM_UPDATER_AGENT,
+    )
+    staged_notes = f"Lead Qualifier assigned {score}/100 ({tier}). Rationale: {rationale} Staged for Human Supervisor verification before outbound dispatch."
     CRMTool.stage_update(lead_id=lead_target["id"], new_status=staged_status, notes=staged_notes)
+    crm_task.status = "COMPLETED"
+    crm_task.output = f"staged_status={staged_status}"
 
     log_step(
         "Marcus Chen (CRM Lead)",
@@ -369,13 +435,31 @@ def run_enterprise_workflow_sync(directive: str, lead_id: Optional[int] = None) 
     log_step(
         "Hannah Abbott (Outreach Specialist)",
         "EMAIL_DRAFTING",
-        f"Drafting hyper-personalized outreach memo for {lead_target['name']} ({lead_target['title']})."
+        f"Drafting personalized outreach email for {lead_target['name']} ({lead_target['title']})."
     )
 
     email_subject = f"Synthetix AI & {lead_target['company']}: Autonomous Multi-Agent Orchestration"
+    email_task = Task(
+        id="stage_4_email",
+        name="Draft Ready-to-Send Personalized Outreach Email",
+        description=(
+            f"Objective: Write a ready-to-send 3-paragraph outreach email from Alex Vance (CEO, Synthetix AI) to "
+            f"{lead_target['name']} ({lead_target['title']} at {lead_target['company']}).\n"
+            f"Upstream Inputs:\n"
+            f"- Lead Profile ({plan_task.id}): Industry={lead_target['industry']}, Tech Stack={lead_target['tech_stack']}, Intent={lead_target['intent_signal']}\n"
+            f"- Qualification ({qualify_task.id}): Score={score}/100 ({tier}), Rationale={rationale}\n"
+            f"- CRM State ({crm_task.id}): {crm_task.output}\n"
+            "Constraints:\n"
+            "- Reference only the provided company, industry, tech stack, and intent signal—do not invent metrics, case studies, or URLs.\n"
+            "- Keep it plain, direct, and consultative with a 15-minute call-to-action.\n"
+            "Done when: The email body can be sent as-is after human approval with zero editing."
+        ),
+        expected_output="Plain-text 3-paragraph email body with greeting, tailored value proposition, 15-minute CTA, and Alex Vance sign-off.",
+        agent=EMAIL_DISPATCHER_AGENT,
+    )
     llm_email = call_gemini_api(
-        prompt=f"Write a 3-paragraph executive outreach email from Alex Vance (CEO of Synthetix AI) to {lead_target['name']}, {lead_target['title']} at {lead_target['company']}.\nContext: Industry {lead_target['industry']}, Tech Stack: {lead_target['tech_stack']}. Qualification: Score {score}/100 ({tier}). Mention how our autonomous multi-agent workforce eliminates manual CRM logging and integrates cross-platform workflows. Include a polite 15-minute call-to-action.",
-        system_prompt="You are an expert enterprise outbound copywriter. Write crisp, high-impact, consultative B2B copy without fluff."
+        prompt=f"{email_task.description}\n\nExpected Output: {email_task.expected_output}",
+        system_prompt=f"You are {EMAIL_DISPATCHER_AGENT.name}, {EMAIL_DISPATCHER_AGENT.role}. {EMAIL_DISPATCHER_AGENT.backstory}"
     )
 
     if not llm_email:
@@ -411,7 +495,7 @@ def run_enterprise_workflow_sync(directive: str, lead_id: Optional[int] = None) 
     log_step(
         "Hannah Abbott (Outreach Specialist)",
         "EMAIL_DRAFTING",
-        f"Outreach memo drafted & staged into HITL Approval Queue [Draft ID: {staged_email_res.get('email_id')}].",
+        f"Outreach email drafted & staged into HITL Approval Queue [Draft ID: {staged_email_res.get('email_id')}].",
         {"email_id": staged_email_res.get("email_id"), "subject": email_subject}
     )
     dag[3]["status"] = "COMPLETED"
