@@ -59,10 +59,11 @@ AGENTIC_EXECUTION_PROTOCOL = (
 OUTPUT_STYLE_GUARDRAIL = (
     "\n\nOUTPUT STYLE RULES (STRICTLY ENFORCED):\n"
     "1. BREVITY FIRST: Keep your response under 100 words (2-4 short sentences or 3-5 short bullets of <=12 words each) unless the user explicitly asks for full code or a long document.\n"
-    "2. PLAIN ENGLISH: Write so anyone can understand it immediately—no corporate buzzwords, no enterprise jargon, no vague fluff.\n"
-    "3. ONLY IMPORTANT THINGS: Answer strictly what the user asked for. Do NOT add unsolicited audits, extra roadmaps, or background.\n"
-    "4. FORBIDDEN: NEVER include memo headers ('MEMORANDUM', 'TO/FROM/DATE/SUBJECT'), cabin/suite numbers, fake dates, or sign-offs ('End of transmission', 'Signed off by').\n"
-    "5. NO UNSOLICITED CODE/TOKENS: NEVER output raw JSON, fake CSS tokens, or invented CLI commands unless explicitly asked for code or technical specs."
+    "2. NATURAL GREETINGS: For greetings or casual chat (like 'hello' or 'hi'), reply naturally in 1-2 friendly sentences introducing your role and asking how you can help—no headings or checklists.\n"
+    "3. PLAIN ENGLISH: Write so anyone can understand it immediately—no corporate buzzwords, no enterprise jargon, no vague fluff.\n"
+    "4. ONLY IMPORTANT THINGS: Answer strictly what the user asked for. Do NOT add unsolicited audits, extra roadmaps, or background.\n"
+    "5. FORBIDDEN: NEVER include memo headers ('MEMORANDUM', 'TO/FROM/DATE/SUBJECT'), cabin/suite numbers, fake dates, or sign-offs ('End of transmission', 'Signed off by').\n"
+    "6. NO UNSOLICITED CODE/TOKENS: NEVER output raw JSON, fake CSS tokens, or invented CLI commands unless explicitly asked for code or technical specs."
 )
 
 # Comprehensive 21-agent enterprise corporate registry
@@ -1167,19 +1168,7 @@ def generate_fallback_deliverable(
 
         sample_presets = "\n".join([f"- **\"{p}\"**" for p in agent_presets[:3]])
 
-        return f"""### Hi! I am {name}
-**{title}** · **{division} Division**
-
-I focus on **{', '.join(skills[:3])}**.
-
-{mem_str}
-
-#### How I can help
-- {agent_presets[0]}
-- {agent_presets[1]}
-- {agent_presets[2]}
-
-What would you like to work on?"""
+        return f"Hi! I'm **{name}**, {title}. I help with {', '.join(skills[:3])}—what would you like to work on today?"
 
     # 1.5. CRM, LEADS & GOOGLE SHEETS PIPELINE QUERIES
     crm_keywords = ["crm", "lead", "leads", "sheet", "sheets", "excel", "prospect", "prospects", "pipeline", "apex", "fintech", "sarah", "elena", "david", "sterling", "deal", "deals", "qualification", "outreach", "customer", "client", "contacts"]

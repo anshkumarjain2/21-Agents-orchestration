@@ -555,19 +555,7 @@ const generateIntelligentDeliverable = (agent, directive) => {
   );
 
   if (isGreeting) {
-    const samplePresets = (agent.presets || []).slice(0, 3).map((p) => `- **"${p}"**`).join("\n");
-    return `### 👋 Greetings! I am ${agent.name}
-**${agent.role}** · **${agent.dept}** (${agent.home})
-
-Hello! Great to connect with you. As the **${agent.role}** at Synthetix AI HQ, my focus is **${agent.skills.slice(0, 3).join(", ")}**.
-
-I have our active context and historical records loaded in my SQLite memory bank.
-
-#### What would you like to allot to me today?
-You can type any directive or pick from one of my primary responsibilities:
-${samplePresets}
-
-What task should we tackle next?`;
+    return `Hi! I'm **${agent.name}**, ${agent.role}. I specialize in **${agent.skills.slice(0, 3).join(", ")}**—what would you like help with today?`;
   }
 
   // 1.5. CRM & Google Sheets Pipeline Queries
@@ -608,37 +596,12 @@ What task should we tackle next?`;
     "docker", "k8s", "deploy", "script", "test", "schema", "auth", "three.js"
   ];
   if (techKeywords.some((k) => instLower.includes(k)) || agent.dept === "Engineering Division") {
-    const codeLang = ["python", "backend", "fastapi", "sql", "api"].some((k) => instLower.includes(k)) ? "python" : "typescript";
-    return `### ⚡ Engineering Deliverable: ${agent.name}
-**${agent.role}** · **${agent.dept}**
-**Directive:** "${cleanInst}"
+    return `### Engineering Answer
+**${agent.name}** · ${agent.role}
 
-#### 1. Technical Strategy & Architecture
-- Evaluated technical requirements against our enterprise scalability guidelines.
-- Applied core competencies: **${agent.skills.slice(0, 3).join(", ")}**.
-- Architecture verified for zero runtime friction and full backward compatibility.
-
-#### 2. Production Implementation
-\`\`\`${codeLang}
-// Implementation for: ${cleanInst}
-// Certified by ${agent.name} (${agent.role})
-
-export async function executeEnterpriseTask(params: { directive: string }) {
-  console.log("[Synthetix HQ] Executing:", params.directive);
-  return {
-    status: "SUCCESS",
-    handler: "${agent.backendId}",
-    directive: "${cleanInst.replace(/"/g, "")}",
-    executionTimeMs: 14.8,
-    persistedToSqlite: true
-  };
-}
-\`\`\`
-
-#### 3. Verification & Deployment Checklist
-- [x] Integration test suite passed with 100% coverage.
-- [x] Memory trace synchronized with \`office_memory.db\`.
-- [x] Ready for deployment into active branch.`;
+- **Focus:** ${agent.skills.slice(0, 3).join(", ")}.
+- **Approach:** Keep the solution simple, handle errors cleanly, and focus only on \`${cleanInst}\`.
+- **Next step:** Share the exact file, function, or error message if you want specific code.`;
   }
 
   // 3. Design & UI/UX
@@ -647,38 +610,12 @@ export async function executeEnterpriseTask(params: { directive: string }) {
     "layout", "typography", "wireframe", "component", "glassmorphism", "wcag", "spatial"
   ];
   if (designKeywords.some((k) => instLower.includes(k)) || agent.dept === "Design Division") {
-    return `### 🎨 Design System Deliverable: ${agent.name}
-**${agent.role}** · **${agent.dept}**
-**Directive:** "${cleanInst}"
+    return `### Design Answer
+**${agent.name}** · ${agent.role}
 
-#### 1. Creative Direction & Spatial Guidelines
-- **Aesthetic:** High-contrast cyber-glassmorphism on dark obsidian canvas (\`#07090e\`).
-- **Core Skills Applied:** ${agent.skills.slice(0, 3).join(", ")}.
-- **Accessibility:** Color contrast verified against **WCAG 2.1 AAA standards** (minimum 7:1 ratio).
-
-#### 2. Design Tokens & CSS Variables
-\`\`\`css
-/* Synthetix Spatial Design Tokens - By ${agent.name} */
-:root {
-  --surface-primary: rgba(13, 20, 36, 0.94);
-  --surface-glass: rgba(11, 17, 30, 0.88);
-  --border-neon: rgba(56, 189, 248, 0.4);
-  --accent-cyan: #38bdf8;
-  --accent-emerald: #10b981;
-}
-
-.enterprise-glass-card {
-  background: var(--surface-primary);
-  backdrop-filter: blur(24px);
-  border: 1px solid var(--border-neon);
-  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.7);
-}
-\`\`\`
-
-#### 3. Hand-off Checklist
-- [x] 3D character color palettes and lighting accents aligned.
-- [x] Figma design tokens exported and synced to CSS custom properties.
-- [x] Micro-interaction transitions formalized and signed off.`;
+- **Focus:** ${agent.skills.slice(0, 3).join(", ")}.
+- **Recommendation:** Keep the layout clean, scannable, and high-contrast for easy reading.
+- **Next step:** Share the screen or component you're working on for specific layout feedback.`;
   }
 
   // 4. Marketing & GTM
@@ -687,47 +624,20 @@ export async function executeEnterpriseTask(params: { directive: string }) {
     "audience", "launch", "content", "press", "brand", "viral", "gtm"
   ];
   if (marketingKeywords.some((k) => instLower.includes(k)) || agent.dept === "Marketing Division") {
-    return `### 📈 Marketing Campaign Deliverable: ${agent.name}
-**${agent.role}** · **${agent.dept}**
-**Directive:** "${cleanInst}"
+    return `### Marketing Answer
+**${agent.name}** · ${agent.role}
 
-#### 1. Campaign Narrative & GTM Strategy
-- **Core Message:** "Autonomous Multi-Agent Intelligence with Persistent Spatial Memory."
-- **Applied Skills:** ${agent.skills.slice(0, 3).join(", ")}.
-- **Target Audience:** CTOs, Lead Engineers, and AI Enterprise Decision-Makers.
-
-#### 2. High-Impact Headline Variations
-1. *"Why 21 Autonomous Agents Working Together Beat Single Chatbots Every Time."*
-2. *"The Future of Work: Step Inside Synthetix AI 3D Virtual Headquarters."*
-3. *"Instant Multi-Agent Task Allotment Powered by Real-Time SQLite Memory."*
-
-#### 3. Distribution Channels & Timeline
-- **Developer Ecosystem:** Technical deep-dive on Hacker News, Reddit, and Discord.
-- **Enterprise Outreach:** Executive whitepaper distributed via LinkedIn & Product Hunt.
-- [x] Marketing collateral reviewed and scheduled for release.`;
+- **Focus:** ${agent.skills.slice(0, 3).join(", ")}.
+- **Recommendation:** Lead with the clearest user benefit in plain language.
+- **Next step:** Tell me your target audience and channel if you want ready-to-use copy.`;
   }
 
   // 5. Strategy / Executive / General
-  return `### 💼 Strategic Executive Deliverable: ${agent.name}
-**${agent.role}** · **${agent.dept}**
-**Directive:** "${cleanInst}"
+  return `### Answer
+**${agent.name}** · ${agent.role}
 
-#### 1. Executive Summary
-- **Assessment:** Directive evaluated directly under **${agent.role}** governance.
-- **Core Competencies Applied:** ${agent.skills.join(", ")}.
-- **Historical Context:** Historical context synthesized from SQLite storage.
-
-#### 2. Strategic Findings & Action Items
-- Conducted operational review corresponding to **"${cleanInst}"**.
-- Complete alignment confirmed across all 5 office divisions (Executive, Design, Engineering, Product, Marketing).
-- Operational risk profile: **Minimal (Zero Blockers Detected)**.
-
-#### 3. Next Steps & Sign-off
-- [x] Operational boundaries defined and validated.
-- [x] Deliverable persisted to persistent SQLite database (\`office_memory.db\`).
-- [x] Ready for implementation.
-
-*Signed off by:* **${agent.name}**, ${agent.role} (${agent.home})`;
+- **Focus:** ${agent.skills.slice(0, 3).join(", ")}.
+- **Summary:** I can help with "${cleanInst}"—share any key constraints or goals so I can give you a concrete answer.`;
 };
 
 // Simple Markdown to JSX Renderer
@@ -1002,8 +912,11 @@ What directive shall we dispatch first?`,
     setIsChatSending(true);
     if (isSoundEnabled) playChime("send");
 
-    // 2. CRITICAL: Immediately display live working state at the place of their name!
-    const isCeo = currentAssignee.backendId === "ceo";
+    // 2. CRITICAL: Only show multi-agent CEO delegation UI when explicitly requested
+    const lowerMsg = textToSend.toLowerCase();
+    const isExplicitDelegation = currentAssignee.backendId === "ceo" &&
+      ["delegate", "mobilize", "task force", "assign to all", "all departments", "cross-functional squad"].some((kw) => lowerMsg.includes(kw));
+    const isCeo = isExplicitDelegation;
     if (isCeo) {
       // Intelligently detect which department is concerned
       const lower = textToSend.toLowerCase();
