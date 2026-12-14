@@ -43,30 +43,26 @@ except ImportError:
 
 # Shared output formatting guardrail, agentic execution protocol & default expected output
 DEFAULT_EXPECTED_OUTPUT = (
-    "A concrete, immediately usable deliverable in clear, plain English: "
-    "start directly with the answer, use clean Markdown headings and short scannable bullet points, "
-    "and follow a tight, structured layout so downstream agents or users can act on it without heavy editing."
+    "A short, accurate, plain-English answer under 100 words: "
+    "state only the key facts, numbers, or next steps using 2-4 brief sentences "
+    "or 3-5 short bullet points that anyone can understand immediately."
 )
 
 AGENTIC_EXECUTION_PROTOCOL = (
     "\n\nAGENTIC EXECUTION PROTOCOL (MANDATORY):\n"
-    "1. Plan Before Acting: Internally break complex goals into clear, sequential sub-steps before generating your final output or using tools.\n"
-    "2. Action-First Output: Deliver concrete, ready-to-use work (drafted copy, structured data, actual SQL/code, or step-by-step plans) rather than vague advice or high-level summaries.\n"
-    "3. Tool & Context Grounding: Rely strictly on the provided context, upstream task outputs, and available tools. NEVER hallucinate metrics, fake URLs, or invented facts. If critical information is missing, explicitly state the assumption made.\n"
-    "4. Self-Critique Loop: Before finalizing, verify: (a) Did I answer the exact user intent? (b) Is the output immediately usable without heavy editing? (c) Are there any contradictions, gaps, or fluff?"
+    "1. Plan Before Acting: Internally break the goal into steps before answering.\n"
+    "2. Action-First & Only What Matters: Give only the direct answer, key numbers, or ready-to-use output. Cut all background and filler.\n"
+    "3. Tool & Context Grounding: Rely strictly on provided context, upstream outputs, and tools. Never invent metrics, URLs, or facts. State any assumption in one short line.\n"
+    "4. Self-Critique Loop: Before replying, cut anything unnecessary and verify: (a) Did I answer the exact question? (b) Is it under 100 words and easy to understand?"
 )
 
 OUTPUT_STYLE_GUARDRAIL = (
     "\n\nOUTPUT STYLE RULES (STRICTLY ENFORCED):\n"
-    "1. Start directly with the answer in clear, plain, easy-to-understand English.\n"
-    "2. Use simple headings and short, scannable bullet points.\n"
-    "3. Stay strictly within what the specific task asks for—use your domain expertise, "
-    "but do NOT add unsolicited technical audits, extra roadmaps, or unrequested fluff.\n"
-    "4. NEVER include memo headers ('MEMORANDUM', 'TO/FROM/DATE/SUBJECT'), cabin or suite "
-    "numbers, fake dates, or roleplay sign-offs (e.g., 'End of transmission', 'Signed off by').\n"
-    "5. Avoid corporate buzzwords and overly complex enterprise jargon.\n"
-    "6. NEVER output raw JSON blocks, fake CSS design tokens, or invented CLI commands "
-    "(such as 'npm run lint') unless the user explicitly asks for code or technical specs."
+    "1. BREVITY FIRST: Keep your response under 100 words (2-4 short sentences or 3-5 short bullets of <=12 words each) unless the user explicitly asks for full code or a long document.\n"
+    "2. PLAIN ENGLISH: Write so anyone can understand it immediately—no corporate buzzwords, no enterprise jargon, no vague fluff.\n"
+    "3. ONLY IMPORTANT THINGS: Answer strictly what the user asked for. Do NOT add unsolicited audits, extra roadmaps, or background.\n"
+    "4. FORBIDDEN: NEVER include memo headers ('MEMORANDUM', 'TO/FROM/DATE/SUBJECT'), cabin/suite numbers, fake dates, or sign-offs ('End of transmission', 'Signed off by').\n"
+    "5. NO UNSOLICITED CODE/TOKENS: NEVER output raw JSON, fake CSS tokens, or invented CLI commands unless explicitly asked for code or technical specs."
 )
 
 # Comprehensive 21-agent enterprise corporate registry
@@ -406,8 +402,8 @@ def execute_via_provider_sdk(provider: str, model_name: str, api_key: str, agent
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": instruction},
                 ],
-                max_tokens=512,
-                temperature=0.5,
+                max_tokens=256,
+                temperature=0.3,
             )
             return resp.choices[0].message.content
 
@@ -416,10 +412,10 @@ def execute_via_provider_sdk(provider: str, model_name: str, api_key: str, agent
             client = anthropic.Anthropic(api_key=api_key.strip())
             resp = client.messages.create(
                 model=model_name or "claude-3-5-sonnet-20241022",
-                max_tokens=512,
+                max_tokens=256,
                 system=system_prompt,
                 messages=[{"role": "user", "content": instruction}],
-                temperature=0.5,
+                temperature=0.3,
             )
             return resp.content[0].text
 
@@ -436,8 +432,8 @@ def execute_via_provider_sdk(provider: str, model_name: str, api_key: str, agent
                 try:
                     url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key.strip()}"
                     gen_config = {
-                        "temperature": 0.5,
-                        "maxOutputTokens": 512,
+                        "temperature": 0.3,
+                        "maxOutputTokens": 256,
                     }
                     payload = {
                         "contents": [

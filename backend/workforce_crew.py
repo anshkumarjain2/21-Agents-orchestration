@@ -238,8 +238,8 @@ def call_gemini_api(prompt: str, system_prompt: str = "") -> Optional[str]:
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key.strip()}"
             gen_config = {
-                "temperature": 0.4,
-                "maxOutputTokens": 1024,
+                "temperature": 0.3,
+                "maxOutputTokens": 256,
             }
             payload = {
                 "contents": [
