@@ -20,7 +20,9 @@
 
 <div align="center">
 
-[![Tools Used](https://skillicons.dev/icons?i=react,vite,tailwind,threejs,python,fastapi,sqlite,supabase,docker,vercel,github,githubactions)](https://skillicons.dev)
+<a href="https://www.crewai.com/"><img src="docs/assets/crewai-logo.png" alt="CrewAI" height="48" /></a>
+&nbsp;&nbsp;
+<a href="https://skillicons.dev"><img src="https://skillicons.dev/icons?i=react,vite,tailwind,threejs,python,fastapi,sqlite,supabase,docker,vercel,github,githubactions" alt="Tools Used" /></a>
 
 </div>
 
