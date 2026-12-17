@@ -7,8 +7,8 @@ Thank you for your interest in contributing! Whether you are fixing a bug, addin
 1. **Fork** the repository on GitHub.
 2. **Clone** your fork locally:
    ```bash
-   git clone https://github.com/<your-username>/mutli-model-agents.git
-   cd mutli-model-agents
+   git clone https://github.com/<your-username>/21-Agents-orchestration.git
+   cd 21-Agents-orchestration
    ```
 3. **Create a feature branch** from `main`:
    ```bash

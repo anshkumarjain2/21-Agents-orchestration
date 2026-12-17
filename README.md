@@ -105,8 +105,8 @@ ai_virtual_office/
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/anshkumarjain2/mutli-model-agents.git
-cd mutli-model-agents
+git clone https://github.com/anshkumarjain2/21-Agents-orchestration.git
+cd 21-Agents-orchestration
 ```
 
 ### 2. Start the Backend (FastAPI)
