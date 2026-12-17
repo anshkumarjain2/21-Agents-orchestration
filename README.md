@@ -21,7 +21,7 @@
 <div align="center">
 
 <a href="https://www.crewai.com/"><img src="docs/assets/crewai-logo.png" alt="CrewAI" width="135" /></a>
-&nbsp;&nbsp;
+<br/><br/>
 <a href="https://skillicons.dev"><img src="https://skillicons.dev/icons?i=react,vite,tailwind,threejs,python,fastapi,sqlite,supabase,docker,vercel,github,githubactions" alt="Tools Used" /></a>
 
 </div>
