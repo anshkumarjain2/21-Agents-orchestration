@@ -2,9 +2,10 @@
 
 # 🏢 AI Virtual Office — 21-Agent Enterprise Simulation
 
-**An interactive 3D Multi-Agent Virtual Headquarters powered by FastAPI, React, Three.js, Gemini/OpenAI/Anthropic, SQLite, Supabase, and Google Sheets.**
+**An interactive 3D Multi-Agent Virtual Headquarters powered by CrewAI Orchestration, FastAPI, React, Three.js, Gemini/OpenAI/Anthropic, SQLite, Supabase, and Google Sheets.**
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://mutli-model-agents.vercel.app)
+[![CrewAI](https://img.shields.io/badge/CrewAI-21--Agent_Orchestration-FF5A50?style=for-the-badge&logo=crewai&logoColor=white)](https://www.crewai.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=for-the-badge)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-38bdf8?style=for-the-badge)](CONTRIBUTING.md)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -26,10 +27,21 @@
 | Layer | Technologies |
 | :--- | :--- |
 | **Frontend & 3D World** | ![React](https://img.shields.io/badge/React_18-20232A?style=flat-square&logo=react&logoColor=61DAFB) ![Vite](https://img.shields.io/badge/Vite_5-646CFF?style=flat-square&logo=vite&logoColor=white) ![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white) ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white) |
-| **Backend & Orchestration** | ![Python](https://img.shields.io/badge/Python_3.11-3776AB?style=flat-square&logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white) ![Pydantic](https://img.shields.io/badge/Pydantic-E92063?style=flat-square&logo=pydantic&logoColor=white) |
+| **Backend & Orchestration** | [![CrewAI](https://img.shields.io/badge/CrewAI-FF5A50?style=flat-square&logo=crewai&logoColor=white)](https://www.crewai.com/) ![Python](https://img.shields.io/badge/Python_3.11-3776AB?style=flat-square&logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white) ![Pydantic](https://img.shields.io/badge/Pydantic-E92063?style=flat-square&logo=pydantic&logoColor=white) |
 | **LLM Providers** | ![Google Gemini](https://img.shields.io/badge/Google_Gemini-8E75B2?style=flat-square&logo=googlegemini&logoColor=white) ![OpenAI](https://img.shields.io/badge/OpenAI-412991?style=flat-square&logo=openai&logoColor=white) ![Anthropic](https://img.shields.io/badge/Anthropic_Claude-191919?style=flat-square&logo=anthropic&logoColor=white) |
 | **Data & Integrations** | ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white) ![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white) ![Google Sheets](https://img.shields.io/badge/Google_Sheets-34A853?style=flat-square&logo=googlesheets&logoColor=white) |
 | **DevOps & Hosting** | ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) ![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white) ![Render](https://img.shields.io/badge/Render-46E3B7?style=flat-square&logo=render&logoColor=black) ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white) |
+
+---
+
+## 🤖 Why CrewAI Orchestration?
+
+CrewAI is the core orchestration backbone (`backend/crew_setup.py` & `backend/workforce_crew.py`) that coordinates all **21 specialized AI agents** across 5 divisions without overlap or context bloat:
+
+- **Role-Based Specialization:** Defines clear `Agent` roles, goals, backstories, and MCP tool bindings for Executive, Design, Engineering, Product, and Marketing teams.
+- **Hierarchical CEO Delegation:** Routes real directives through CEO Alex Vance (`execute_ceo_delegation_sync`), who decomposes the goal and dispatches scoped, parallel `Task` briefs only to the relevant department.
+- **Structured Inter-Agent Handoffs:** Passes tight, structured upstream `Task` outputs (`plan_task` → `qualify_task` → `crm_task` → `email_task`) in the 4-stage Workforce CRM pipeline so downstream agents build accurately on upstream results.
+- **Unified Guardrails:** Injects `AGENTIC_EXECUTION_PROTOCOL` and `OUTPUT_STYLE_GUARDRAIL` into every agent so outputs stay concise, grounded in tools/context, and immediately usable.
 
 ---
 
