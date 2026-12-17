@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Compile Python sources
+        run: python -m py_compile backend/*.py api/index.py
+      - name: Verify agent guardrails & orchestration
+        env:
+          PYTHONPATH: backend
+        run: |
+          python -c "
+          import crew_setup as cs, workforce_crew as wc
+          assert len(cs.AGENT_ROSTER) == 21
+          for aid, prof in cs.AGENT_ROSTER.items():
+              assert cs.AGENTIC_EXECUTION_PROTOCOL.strip() in prof['backstory']
+              assert cs.OUTPUT_STYLE_GUARDRAIL.strip() in prof['backstory']
+          for ag in [wc.ORCHESTRATOR_AGENT, wc.LEAD_QUALIFIER_AGENT, wc.CRM_UPDATER_AGENT, wc.EMAIL_DISPATCHER_AGENT]:
+              assert cs.AGENTIC_EXECUTION_PROTOCOL.strip() in ag.backstory
+              assert cs.OUTPUT_STYLE_GUARDRAIL.strip() in ag.backstory
+          print('CI_BACKEND_VERIFIED')
+          "
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Build production bundle
+        working-directory: frontend
+        run: npm run build
